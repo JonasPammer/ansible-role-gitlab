@@ -59,17 +59,19 @@ name: CI (Lint + Molecule)
       - master
       - renovate/**
     paths:
+      # keep in sync with pull_request.paths!
       - ".github/workflows/ci.yml"
-      - "defaults/*"
-      - "handlers/*"
+      - "defaults/**"
+      - "handlers/**"
       - "meta/**"
       - "molecule/**"
-      - "tasks/*"
-      - "vars/*"
+      - "tasks/**"
+      - "vars/**"
       - ".ansible-lint"
       - ".gitattributes"
       - ".yamllint"
       - "pyproject.toml"
+      - "requirements-dev.txt"
       - "requirements.yml"
       - "tox.ini"
 
@@ -86,10 +88,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: check out the codebase
-        uses: actions/checkout@v3
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
       - name: set up python 3
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5
         with:
           python-version: "3.10"
 
@@ -144,18 +146,28 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || env.WORKFLOW_DISPATCH_IF == 'true'
 
       - name: check out the codebase
-        uses: actions/checkout@v3
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
 
       - name: set up python 3
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5
         with:
           python-version: "3.10"
 
       - name: setup/activate pre-commit cache
-        uses: actions/cache@v3
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
         with:
           path: ~/.cache/pre-commit
           key: ${{ hashFiles('**/.pre-commit-config.yaml') }}
+
+      - name: build debian11 image which uses the debian archive
+        # the mirrors no longer carry all of its packages
+        if: matrix.distro == 'debian11'
+        run: |
+          docker build --tag geerlingguy/docker-debian11-ansible:latest - <<HEREDOC
+          FROM geerlingguy/docker-debian11-ansible:latest
+          RUN sed -i -E 's#(deb|security).debian.org#archive.debian.org#g' /etc/apt/sources.list \
+            && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
+          HEREDOC
 
       - name: Install test dependencies.
         run: pip3 install -r requirements-dev.txt
@@ -178,7 +190,7 @@ jobs:
         if: env.WORKFLOW_DISPATCH_IF == 'true'
 
       - name: Upload output of /molecule/resources/debug.yml as CI Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@6f51ac03b9356f520e9adb1b1b7802705f340c2b # v4
         with:
           name: debug-${{ matrix.distro }}.yml
           path: |
@@ -187,5 +199,5 @@ jobs:
 
       - name: setup tmate session if previous step failed and if this is a manual run
         if: failure() && env.WORKFLOW_DISPATCH_IF == 'true'
-        uses: mxschmitt/action-tmate@v3
+        uses: mxschmitt/action-tmate@e5c7151931ca95bad1c6f4190c730ecf8c7dde48 # v3
         timeout-minutes: 30
